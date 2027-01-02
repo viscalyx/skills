@@ -2,59 +2,107 @@
 
 <sup>*Viscalyx.Skills v#.#.#*</sup>
 
-Choose a skill for a task or a group of skills and instructions for your
-project. The [catalog](https://github.com/viscalyx/skills/wiki/Catalog) shows
-what each item does and which other items it needs.
+## Install skills in one command
 
-Use PowerShell 7 on Windows, Linux or macOS, or Windows PowerShell 5.1 on
-Windows. Start in the root directory of your project. You need internet
-access to get the catalog and files from a published GitHub release.
+Open _PowerShell_ in your project folder. Use _PowerShell_ 7 on Windows,
+Linux or macOS, or _Windows PowerShell_ 5.1 on Windows.
 
-## Install with the standalone script
+### Latest stable release
 
-Use this option to install content without installing a PowerShell module.
-These commands download the latest full release to a new temporary directory,
-check the script against the release checksum and start the installer.
+Run this command to choose skills and instructions for your project.
+Until the first stable release is available, use the
+[preview command](#specific-release-or-preview) below.
+
+<!-- markdownlint-disable MD013 -->
 
 ```powershell
-$release = 'https://github.com/viscalyx/skills/releases/latest/download'
-$folder = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid()))
-$scriptPath = Join-Path $folder.FullName 'bootstrap.ps1'
-$sumsPath = Join-Path $folder.FullName 'SHA256SUMS'
-Invoke-WebRequest -UseBasicParsing -Uri "$release/bootstrap.ps1" -OutFile $scriptPath
-Invoke-WebRequest -UseBasicParsing -Uri "$release/SHA256SUMS" -OutFile $sumsPath
-$entry = Get-Content $sumsPath | Where-Object { $_ -match '^[a-f0-9]{64}  bootstrap\.ps1$' }
-if (-not $entry -or (Get-FileHash $scriptPath -Algorithm SHA256).Hash -ne ($entry -split ' ')[0])
-{
-    throw 'The bootstrap script does not match the release checksum.'
-}
-
-& $scriptPath -Group general
+& ([ScriptBlock]::Create((iwr 'https://get.viscalyx.org/skills')))
 ```
 
-For a preview or an older full release, find the tag on the
-[releases page](https://github.com/viscalyx/skills/releases). Change the first
-line in the example to use that tag. For example, for a release with the tag
-`v1.2.4-preview0001`, use this address.
+To install skills in your user profile, add **-Scope CurrentUser**.
 
 ```powershell
-$release = 'https://github.com/viscalyx/skills/releases/download/v1.2.4-preview0001'
+& ([ScriptBlock]::Create((iwr 'https://get.viscalyx.org/skills'))) -Scope CurrentUser
 ```
 
-The script uses the catalog and files from its own release. Download the
-script again to use a newer release.
+### Specific release or preview
 
-## Install with the module
-
-Use the module to search the catalog, inspect files and update a saved
-selection. Install it once from the PowerShell Gallery.
+This command installs from `v#.#.#`. To choose another version, replace
+`v#.#.#` with a tag from the
+[releases page](https://github.com/viscalyx/skills/releases).
+For the newest preview, use the first tag marked **Pre-release**.
 
 ```powershell
-Install-Module -Name Viscalyx.Skills -Scope CurrentUser
-Find-AgentGroup
-Find-AgentSkill -Group powershell
-Find-AgentInstruction -Search 'Pester'
-Get-AgentContent -Name pester-unit-tests
+& ([ScriptBlock]::Create((iwr 'https://github.com/viscalyx/skills/releases/download/v#.#.#/bootstrap.ps1')))
+```
+
+<!-- markdownlint-enable MD013 -->
+
+You can add **-Scope CurrentUser** to this command too.
+
+> [!NOTE]
+> `iwr` is short for `Invoke-WebRequest`. In _Windows PowerShell_ 5.1,
+> use `iwr -UseBasicParsing` if you see a script execution warning or
+> an error about Internet Explorer.
+
+The short link redirects to `bootstrap.ps1` in the latest stable GitHub
+release. You can review your selection before the script writes files.
+The script checks the SHA-256 hashes of the catalog, archive and selected
+files.
+
+<details>
+<summary>How to check the script itself before you run it</summary>
+
+Download `bootstrap.ps1` and `SHA256SUMS` from the same release. In the
+download folder, run `Get-FileHash ./bootstrap.ps1 -Algorithm SHA256`.
+Compare the hash with the entry for `bootstrap.ps1` in `SHA256SUMS`.
+If they match, run `& ./bootstrap.ps1`. If they differ, do not run the script.
+
+</details>
+
+## Install the optional PowerShell module
+
+Use the module to search the
+[catalog](https://github.com/viscalyx/skills/wiki/Catalog) and update
+saved selections.
+
+> [!IMPORTANT]
+> If _PowerShell_ cannot find `Install-PSResource`, install _PSResourceGet_
+> first.
+
+To install the latest stable version of _Viscalyx.Skills_ for your
+account, run this command.
+
+```powershell
+Install-PSResource -Name Viscalyx.Skills -Scope CurrentUser
+```
+
+For all users, run this command in an elevated _PowerShell_ session.
+
+```powershell
+Install-PSResource -Name Viscalyx.Skills -Scope AllUsers
+```
+
+Add **-Prerelease** to include previews. To install a specific version
+from the _PowerShell Gallery_, also specify **-Version** without the
+leading `v`.
+
+<!-- markdownlint-disable MD013 -->
+
+```powershell
+Install-PSResource -Name Viscalyx.Skills -Version '#.#.#' -Prerelease -Scope CurrentUser
+```
+
+<!-- markdownlint-enable MD013 -->
+
+You can choose a content version separately from the module version.
+These commands search the catalog for this release.
+
+```powershell
+Find-AgentGroup -Version '#.#.#'
+Find-AgentSkill -Group powershell -Version '#.#.#'
+Find-AgentInstruction -Search 'Pester' -Version '#.#.#'
+Get-AgentContent -Name pester-unit-tests -Version '#.#.#'
 ```
 
 The search commands and `Get-AgentContent` read the catalog. They do not
@@ -63,12 +111,16 @@ download the archive. Use **-Preview** for the most recent preview or
 
 ## Choose what to install
 
-For example, to start with the DSC Community group and save your selection
-for this project, run this command.
+To start with the DSC Community group and save your selection for this
+project, run this module command.
+
+<!-- markdownlint-disable MD013 -->
 
 ```powershell
-Install-AgentContent -Group dsccommunity -Agent Codex -SaveSelection -ManifestPath ./skills.json
+Install-AgentContent -Version '#.#.#' -Group dsccommunity -Agent Codex -SaveSelection -ManifestPath ./skills.json
 ```
+
+<!-- markdownlint-enable MD013 -->
 
 1. Review the groups. Press Enter to accept a selection or supply names
    separated by commas. Use `-` to clear an optional list.
@@ -91,7 +143,7 @@ To check the effect of an unattended installation, use **-Force** with
 the usual prompts.
 
 ```powershell
-Install-AgentContent -Name grilling -Agent GitHubCopilot -Force -WhatIf
+Install-AgentContent -Version '#.#.#' -Name grilling -Force -WhatIf
 ```
 
 See [destinations and updates](https://github.com/viscalyx/skills/wiki/Updates)

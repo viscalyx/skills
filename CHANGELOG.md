@@ -26,3 +26,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Update the items in a saved selection.
 - Use `bootstrap.ps1` to install content without installing the module
   ([issue #1](https://github.com/viscalyx/skills/issues/1)).
+- The wiki now gives one-line commands to install skills in a project or
+  user profile from a specific release or the latest stable release.
