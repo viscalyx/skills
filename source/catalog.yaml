@@ -1,0 +1,230 @@
+# Use the folder name for a skill and omit .instructions.md for an instruction.
+# The build reads descriptions from the source files. Summary gives the wiki
+# a shorter English description when the original is long or in Swedish.
+Groups:
+  general: Review code, plan work, research questions and write clear text in any project.
+  productivity: Discuss decisions, explain ideas and prepare the next work session.
+  design: Model a domain, compare designs and document decisions.
+  delivery: Manage issues, implement changes and review pull requests.
+  powershell: Write PowerShell modules, documentation and Pester tests.
+  dsccommunity: Follow DSC Community guidelines for modules, resources and tests.
+  nodejs: Maintain npm packages and test web applications with Playwright.
+  testing: Plan tests, select scenarios and investigate failures.
+  swedish: Prepare architecture, capability and information security reports in Swedish.
+  agents: Write and review skills and project guidance for coding agents.
+
+Skills:
+  add-override:
+    Groups: [nodejs]
+    Summary: Document a required npm package version in `package.json`.
+  address-review-comments:
+    Groups: [delivery]
+    Recommendations: [publish-review-replies]
+  code-review:
+    Groups: [general, delivery]
+    Summary: Check changes against the project standards and the original request.
+  codebase-design:
+    Groups: [general, design]
+    Summary: Define module interfaces and decide where to separate responsibilities.
+  codebase-to-infographic-prompt:
+    Groups: [productivity]
+    Summary: Write a prompt for an infographic that explains a codebase.
+  create-architecture-description:
+    Groups: [design, swedish]
+    Summary: Describe the architecture of a project in Swedish for a specific audience.
+  create-dsc-resource:
+    Groups: [dsccommunity]
+    Dependencies: [dscv3-integration-tests]
+    Summary: Create, convert or deprecate a DSC resource.
+  debate-me:
+    Groups: [productivity]
+    Summary: Challenge a proposal with arguments supported by sources.
+  domain-modeling:
+    Groups: [general, design]
+    Summary: Define project terms and record architecture decisions.
+  dscv3-integration-tests:
+    Groups: [dsccommunity, testing]
+    Dependencies: [pester-integration-tests]
+  fix-integration-tests:
+    Groups: [nodejs, testing]
+    Dependencies: [maintain-manual-tests, select-integration-tests]
+    Summary: Investigate Playwright failures and repair the tests.
+  granska-informationssakerhetskrav:
+    Groups: [swedish]
+    Summary: Check a project against information security requirements and report the evidence in Swedish.
+  grill-one-at-a-time:
+    Groups: [productivity]
+    Dependencies: [grilling]
+    Recommendations: [grill-with-docs, wait-what]
+    Summary: Ask one question at a time during a design discussion.
+  grill-with-docs:
+    Groups: [design, productivity]
+    Dependencies: [grilling, domain-modeling]
+    Summary: Discuss a plan and record decisions and terms as you go.
+  grilling:
+    Groups: [general, productivity]
+    Summary: Ask questions to find gaps in a plan or decision.
+  handoff:
+    Groups: [general, productivity]
+    Summary: Summarize the session for the next agent.
+  implement:
+    Groups: [delivery]
+    Dependencies: [tdd, select-integration-tests, code-review]
+    Summary: Implement a specification or a set of tickets.
+  implement-batch:
+    Groups: [delivery]
+    Dependencies: [implement, select-integration-tests, code-review]
+    Summary: Implement tickets in the order that their dependencies require.
+  implement-spec:
+    Groups: [delivery]
+    Dependencies: [tdd, code-review]
+    Recommendations: [to-spec, to-tickets]
+    Summary: Implement changes from a specification and its tickets.
+  implement-stack:
+    Groups: [delivery]
+    Dependencies: [implement, select-integration-tests, code-review, operator-upgrade-notes]
+    Summary: Implement tickets in a series of related GitHub pull requests.
+  improve-codebase-architecture:
+    Groups: [design]
+    Dependencies: [codebase-design, grilling, domain-modeling]
+    Summary: Find ways to simplify module interfaces and discuss a design change.
+  kartlagg-it-stod-formagor:
+    Groups: [swedish]
+    Summary: Use code, tests and documentation to describe system capabilities in Swedish.
+  maintain-manual-tests:
+    Groups: [nodejs, testing]
+    Summary: Keep manual test cases, automated tests and their evidence consistent.
+  modern-web-guidance:
+    Groups: [nodejs]
+    Summary: Find current guidance for HTML, CSS and browser APIs.
+  operator-upgrade-notes:
+    Groups: [delivery]
+    Summary: Check whether operators need upgrade instructions and write them if necessary.
+  pester-integration-tests:
+    Groups: [powershell, dsccommunity, testing]
+    Dependencies: [pester-tests]
+    Summary: Write and review Pester integration tests that use real dependencies.
+  pester-tests:
+    Groups: [powershell, dsccommunity, testing]
+    Summary: Set up, run and clean up Pester 6 tests.
+  pester-unit-tests:
+    Groups: [powershell, dsccommunity, testing]
+    Dependencies: [pester-tests]
+    Summary: Write and review Pester unit tests, mocks and assertions.
+  plain-language:
+    Groups: [general, productivity, dsccommunity, swedish]
+  prototype:
+    Groups: [design]
+    Summary: Test an interface or a behavior with a temporary prototype.
+  prune-superseded-adrs:
+    Groups: [design]
+    Dependencies: [domain-modeling]
+    Summary: Remove architecture decisions that later decisions replaced.
+  publish-review-replies:
+    Groups: [delivery]
+    Dependencies: [address-review-comments]
+    Summary: Review draft replies and post them on a pull request.
+  push-pr:
+    Groups: [delivery]
+    Dependencies: [operator-upgrade-notes]
+  report-dead-code:
+    Groups: [delivery]
+    Summary: Find unused code, tests and documentation and report the evidence.
+  research:
+    Groups: [general, productivity]
+    Summary: Check primary sources and save the findings in a Markdown file.
+  resolve-dependency-drift:
+    Groups: [delivery]
+    Dependencies: [operator-upgrade-notes]
+    Summary: Investigate and correct version changes in tools and container images.
+  retro:
+    Groups: [productivity, agents]
+    Dependencies: [writing-for-agents]
+    Summary: Review a coding session and suggest changes to the agent guidance.
+  riskanalys-informationsmangd:
+    Groups: [swedish]
+    Summary: Assess risks to an information asset and write a report in Swedish.
+  select-integration-tests:
+    Groups: [general, testing, dsccommunity]
+    Summary: Identify which integration tests to run after a change.
+  show-me:
+    Groups: [productivity]
+    Summary: Explain a topic with diagrams, code examples or an HTML page.
+  tdd:
+    Groups: [general, testing]
+    Dependencies: [codebase-design]
+    Recommendations: [code-review]
+    Summary: Write a failing test before you implement each change.
+  to-questionnaire:
+    Groups: [productivity]
+    Summary: Prepare questions for the person who can help you make a decision.
+  to-spec:
+    Groups: [delivery, design]
+    Recommendations: [to-tickets]
+    Summary: Turn a discussion into a specification in the issue tracker.
+  to-tickets:
+    Groups: [delivery]
+    Summary: Divide a plan into tickets and record the dependencies between them.
+  triage:
+    Groups: [delivery]
+    Dependencies: [grilling, domain-modeling]
+    Summary: Check incoming issues and pull requests and prepare work for an agent.
+  update-guide-spec:
+    Groups: [nodejs]
+    Summary: Update a Playwright script that generates a user guide.
+  update-packages:
+    Groups: [nodejs]
+    Dependencies: [add-override]
+    Summary: Review npm updates against the project's package policy.
+  wait-what:
+    Groups: [productivity]
+    Summary: Explain the previous message in a different way.
+  wayfinder:
+    Groups: [design, productivity]
+    Dependencies: [grilling, domain-modeling, research, prototype]
+    Summary: Track the decisions for a large project across work sessions.
+  wizard:
+    Groups: [productivity]
+    Summary: Create a Bash script that guides a person through manual steps.
+  writing-for-agents:
+    Groups: [general, agents]
+    Summary: Write skills and project guidance for agents.
+
+InstructionDependencies: [Get-ApplicableInstruction.ps1]
+Instructions:
+  dsc-community-style-guidelines:
+    Groups: [dsccommunity]
+    Dependencies: [pester-tests, create-dsc-resource]
+  dsc-community-style-guidelines-changelog:
+    Groups: [dsccommunity]
+  dsc-community-style-guidelines-class-resource:
+    Groups: [dsccommunity]
+    Dependencies: [create-dsc-resource, dsc-community-style-guidelines-resource-documentation]
+  dsc-community-style-guidelines-error-handling:
+    Groups: [dsccommunity, powershell]
+  dsc-community-style-guidelines-integration-tests:
+    Groups: [dsccommunity]
+    Dependencies: [dscv3-integration-tests, pester-integration-tests]
+  dsc-community-style-guidelines-localization:
+    Groups: [dsccommunity, powershell]
+  dsc-community-style-guidelines-markdown:
+    Groups: [dsccommunity]
+  dsc-community-style-guidelines-mof-resources:
+    Groups: [dsccommunity]
+    Dependencies: [dsc-community-style-guidelines-error-handling]
+  dsc-community-style-guidelines-pester:
+    Groups: [dsccommunity, powershell]
+    Dependencies: [pester-tests, pester-unit-tests]
+  dsc-community-style-guidelines-powershell:
+    Groups: [dsccommunity, powershell]
+    Dependencies: [dsc-community-style-guidelines-resource-documentation]
+  dsc-community-style-guidelines-resource-documentation:
+    Groups: [dsccommunity]
+  dsc-community-style-guidelines-unit-tests:
+    Groups: [dsccommunity, powershell]
+    Dependencies: [pester-unit-tests]
+
+Helpers:
+  Get-ApplicableInstruction.ps1:
+    Groups: [dsccommunity, powershell]
+    Description: List the instructions that apply to specific project files.

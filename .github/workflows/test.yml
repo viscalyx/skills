@@ -1,0 +1,76 @@
+name: Build and test
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v[0-9]+.[0-9]+.[0-9]+' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_ROLL_FORWARD: Major
+
+jobs:
+  build:
+    name: Package Module
+    runs-on: windows-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Install GitVersion
+        shell: pwsh
+        run: |
+          dotnet tool install --global GitVersion.Tool --version 5.*
+      - name: Run GitVersion
+        shell: pwsh
+        run: |
+          $gitVersionObject = dotnet-gitversion | ConvertFrom-Json
+          if (-not $gitVersionObject.NuGetVersionV2)
+          {
+              throw 'GitVersion did not return a package version.'
+          }
+
+          "ModuleVersion=$($gitVersionObject.NuGetVersionV2)" >> $env:GITHUB_ENV
+      - name: Build & Package Module
+        shell: pwsh
+        run: ./build.ps1 -ResolveDependency -Tasks pack
+      - name: Publish Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: output
+          path: output/
+          include-hidden-files: true
+
+  test:
+    needs: build
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+        shell: [pwsh]
+        include:
+          - os: windows-latest
+            shell: powershell
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Download Build Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: output
+          path: output/
+      - name: Run Tests
+        shell: ${{ matrix.shell }}
+        run: ./build.ps1 -Tasks test
+      - name: Run Integration Test
+        shell: ${{ matrix.shell }}
+        run: ./build.ps1 -Tasks test -CodeCoverageThreshold 0 -PesterPath 'tests/Integration'

@@ -1,0 +1,5 @@
+/.vscode/*
+!/.vscode/analyzersettings.psd1
+.vs
+/output/
+.DS_Store

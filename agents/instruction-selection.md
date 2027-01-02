@@ -1,0 +1,19 @@
+## Instruction selection
+
+Apply this section only if the repository has a .github/instructions directory.
+
+Before working on files, run
+`pwsh -File .github/scripts/Get-ApplicableInstruction.ps1` from the repository
+root once per session. Reuse the map until the instruction files change.
+If the helper is unavailable, use `applyTo` in
+`.github/instructions/*.instructions.md` and split at commas outside braces.
+
+Before creating, changing, reviewing or testing a file, match its entire
+repository-relative path against the glob patterns in the map. `*` stays
+within one path segment. `**/` matches zero or more directories. A standalone
+`**` matches every file. If a match is unclear, pass the paths to the helper.
+
+Read up to three instruction files per tool response. Use a separate tool
+call for each batch, with no other output. If a response is truncated, read
+the missing sections before proceeding. Reuse instructions already read.
+Follow all matching instructions.
