@@ -26,15 +26,17 @@ jobs:
       - name: Install GitVersion
         shell: pwsh
         run: |
-          dotnet tool install --global GitVersion.Tool --version 6.*
-          if ($LASTEXITCODE -ne 0) { throw 'Could not install GitVersion.' }
+          dotnet tool install --global GitVersion.Tool --version 5.*
       - name: Run GitVersion
         shell: pwsh
         run: |
-          $fullSemVer = dotnet-gitversion /showvariable FullSemVer
-          if ($LASTEXITCODE -ne 0 -or -not $fullSemVer) { throw "GitVersion failed. $fullSemVer" }
+          $gitVersionObject = dotnet-gitversion | ConvertFrom-Json
+          if (-not $gitVersionObject.NuGetVersionV2)
+          {
+              throw 'GitVersion did not return a package version.'
+          }
 
-          Write-Host $fullSemVer
+          "ModuleVersion=$($gitVersionObject.NuGetVersionV2)" >> $env:GITHUB_ENV
       - name: Build & Package Module
         shell: pwsh
         run: ./build.ps1 -ResolveDependency -Tasks pack
