@@ -26,17 +26,15 @@ jobs:
       - name: Install GitVersion
         shell: pwsh
         run: |
-          dotnet tool install --global GitVersion.Tool --version 5.*
+          dotnet tool install --global GitVersion.Tool --version 6.*
+          if ($LASTEXITCODE -ne 0) { throw 'Could not install GitVersion.' }
       - name: Run GitVersion
         shell: pwsh
         run: |
-          $gitVersionObject = dotnet-gitversion | ConvertFrom-Json
-          if (-not $gitVersionObject.NuGetVersionV2)
-          {
-              throw 'GitVersion did not return a package version.'
-          }
+          $fullSemVer = dotnet-gitversion /showvariable FullSemVer
+          if ($LASTEXITCODE -ne 0 -or -not $fullSemVer) { throw "GitVersion failed. $fullSemVer" }
 
-          "ModuleVersion=$($gitVersionObject.NuGetVersionV2)" >> $env:GITHUB_ENV
+          Write-Host $fullSemVer
       - name: Build & Package Module
         shell: pwsh
         run: ./build.ps1 -ResolveDependency -Tasks pack
@@ -50,6 +48,9 @@ jobs:
   test:
     needs: build
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
     strategy:
       fail-fast: false
       matrix:
@@ -69,8 +70,6 @@ jobs:
           name: output
           path: output/
       - name: Run Tests
-        shell: ${{ matrix.shell }}
         run: ./build.ps1 -Tasks test
       - name: Run Integration Test
-        shell: ${{ matrix.shell }}
         run: ./build.ps1 -Tasks test -CodeCoverageThreshold 0 -PesterPath 'tests/Integration'

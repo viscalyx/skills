@@ -27,11 +27,15 @@ jobs:
       - name: Install GitVersion
         shell: pwsh
         run: |
-          dotnet tool install --global GitVersion.Tool --version 5.*
+          dotnet tool install --global GitVersion.Tool --version 6.*
+          if ($LASTEXITCODE -ne 0) { throw 'Could not install GitVersion.' }
       - name: Run GitVersion
         shell: pwsh
         run: |
-          dotnet-gitversion | ConvertFrom-Json
+          $fullSemVer = dotnet-gitversion /showvariable FullSemVer
+          if ($LASTEXITCODE -ne 0 -or -not $fullSemVer) { throw "GitVersion failed. $fullSemVer" }
+
+          Write-Host $fullSemVer
       - name: Build Module
         shell: pwsh
         run: |
