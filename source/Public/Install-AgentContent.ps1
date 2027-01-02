@@ -6,6 +6,8 @@
         Review the selection and destinations before installation. If you omit the
         item and group names, the command uses your saved selection or the general
         group. Each installation includes the current members of selected groups.
+        Use the arrow keys to browse, Space to toggle and Enter to continue.
+        Recommendations explain related items. Only dependencies are automatic.
 
     .PARAMETER Name
         Select one or more item names from the catalog.
@@ -38,10 +40,6 @@
 
     .PARAMETER Interactive
         Ignore saved preferences. Without -Force you can review all selections.
-
-    .PARAMETER IncludeRecommendations
-        Include recommended items. Specify -IncludeRecommendations:$false to skip the
-        offer. With -Force the default is to omit recommendations.
 
     .PARAMETER Guidance
         Offer guidance for a project or profile AGENTS.md file, print it, or skip it.
@@ -78,7 +76,7 @@
         Show the destinations for all items without writing files.
 
     .EXAMPLE
-        Install-AgentContent -Interactive -Preview -IncludeRecommendations -Guidance Print
+        Install-AgentContent -Interactive -Preview -Guidance Print
 
         Start without saved preferences and print the guidance for manual use.
 
@@ -142,10 +140,6 @@ function Install-AgentContent
         $Interactive,
 
         [Parameter()]
-        [System.Management.Automation.SwitchParameter]
-        $IncludeRecommendations,
-
-        [Parameter()]
         [ValidateSet('Project', 'CurrentUser', 'Print', 'Skip')]
         [System.String]
         $Guidance = 'Skip',
@@ -166,6 +160,7 @@ function Install-AgentContent
     $itemNames = $Name
     $groups = $Group
     $exclusions = $Exclude
+    $saved = $null
     $changes = @{
         Force = $Force
         ErrorAction = 'Stop'
@@ -185,7 +180,7 @@ function Install-AgentContent
             (Test-Path -LiteralPath $ManifestPath -PathType Leaf -ErrorAction 'Stop'))
         {
             $saved = Import-AgentSelection -ManifestPath $ManifestPath -ErrorAction 'Stop'
-            $itemNames = $saved.Items
+            $itemNames = $saved.ExplicitItems
             $groups = $saved.Groups
 
             if (-not $PSBoundParameters.ContainsKey('Exclude'))
@@ -210,22 +205,9 @@ function Install-AgentContent
 
         $release = Get-AgentRelease -Version $Version -Preview:$Preview -ErrorAction 'Stop'
         $catalog = $release.Catalog
-        $choices = $catalog.Items.Name
-
         if ($All)
         {
-            $itemNames = $choices
-        }
-
-        if (-not $Force)
-        {
-            foreach ($entry in $catalog.Groups)
-            {
-                Write-Information -MessageData ('{0} - {1}' -f $entry.Name, $entry.Description) -InformationAction Continue
-            }
-
-            $prompt = $script:localizedData.Install_AgentContent_Groups
-            $groups = @(Read-AgentChoice -Prompt $prompt -Choices $catalog.Groups.Name -Default $groups -ErrorAction 'Stop')
+            $itemNames = $catalog.Items.Name
         }
 
         foreach ($groupName in $groups)
@@ -237,75 +219,42 @@ function Install-AgentContent
                     [System.Exception]::new($message), 'AgentGroupNotFound', 'ObjectNotFound', $groupName
                 ))
             }
-
-            $members = $catalog.Items | Where-Object -FilterScript { $groupName -in $_.Groups }
-            $itemNames += @($members.Name)
         }
 
-        $selected = @($itemNames | Where-Object -FilterScript { $_ -and $_ -notin $exclusions })
-
-        if (-not $Force)
-        {
-            foreach ($item in $catalog.Items)
-            {
-                $marker = '[ ]'
-                if ($item.Name -in $selected)
-                {
-                    $marker = '[x]'
-                }
-
-                $line = '{0} {1} - {2}' -f $marker, $item.Name, $item.Description
-                Write-Information -MessageData $line -InformationAction Continue
-            }
-
-            $prompt = $script:localizedData.Install_AgentContent_Add
-            $additions = @(Read-AgentChoice -Prompt $prompt -Choices $choices -ErrorAction 'Stop')
-            $itemNames += $additions
-            $exclusions = @($exclusions | Where-Object -FilterScript { $_ -and $_ -notin $additions })
-            $prompt = $script:localizedData.Install_AgentContent_Exclude
-            $exclusions = @(Read-AgentChoice -Prompt $prompt -Choices $choices -Default $exclusions -ErrorAction 'Stop')
-            $selected = @($itemNames | Where-Object -FilterScript { $_ -and $_ -notin $exclusions })
-            $agents = @('Codex', 'GitHubCopilot', 'ClaudeCode')
-            $prompt = $script:localizedData.Install_AgentContent_Agents
-            $Agent = @(Read-AgentChoice -Prompt $prompt -Choices $agents -Default $Agent -Required -ErrorAction 'Stop')
-        }
-
-        if (-not $selected.Count)
-        {
-            Write-Warning -Message $script:localizedData.Install_AgentContent_Empty
-            return
-        }
-
-        $selected = @($selected | Sort-Object -Unique)
-        $items = @(Resolve-AgentDependency -Catalog $catalog -Name $selected -ErrorAction 'Stop')
-        $optional = @($items.Recommendations | Where-Object -FilterScript { $_ -and $_ -notin $items.Name -and $_ -notin $exclusions })
-
-        if ($optional.Count)
-        {
-            if ($IncludeRecommendations)
-            {
-                $selected += $optional
-            }
-            elseif (-not $Force -and -not $PSBoundParameters.ContainsKey('IncludeRecommendations'))
-            {
-                $prompt = $script:localizedData.Install_AgentContent_Optional -f ($optional -join ', ')
-                $selected += @(Read-AgentChoice -Prompt $prompt -Choices $optional -ErrorAction 'Stop')
-            }
-        }
-
+        $individual = $itemNames | Where-Object -FilterScript { $_ -and $_ -notin $exclusions }
         $selection = [PSCustomObject] @{
-            SchemaVersion = 1
-            Groups = @($groups | Where-Object -FilterScript { $_ } | Sort-Object -Unique)
-            Items = @($selected | Sort-Object -Unique)
-            Exclusions = @($exclusions | Where-Object -FilterScript { $_ } | Sort-Object -Unique)
+            SchemaVersion = 2
+            Groups = @($groups | Sort-Object -Unique)
+            ExplicitItems = @($individual | Sort-Object -Unique)
+            Items = @()
+            Exclusions = @($exclusions | Sort-Object -Unique)
             Agents = @($Agent | Sort-Object -Unique)
         }
 
-        if (-not $Force -and -not $PSBoundParameters.ContainsKey('Guidance'))
+        $null = Resolve-AgentSelection -Catalog $catalog -Selection $selection -PreviousItem $saved.Items -ErrorAction 'Stop'
+        if (-not $Force)
         {
-            $options = @('&Skip', '&Project', '&CurrentUser', 'P&rint')
-            $prompt = $script:localizedData.Install_AgentContent_Guidance
-            $Guidance = Read-AgentChoice -Prompt $prompt -Choices $options -Single -ErrorAction 'Stop'
+            $menu = @{
+                Catalog = $catalog
+                Selection = $selection
+                Parameters = $PSBoundParameters
+                ManifestPath = $ManifestPath
+            }
+
+            $answer = Read-AgentMenu @menu -ErrorAction 'Stop'
+            if (-not $answer)
+            {
+                return
+            }
+
+            $Guidance = $answer.Guidance
+            $SaveSelection = $answer.SaveSelection
+        }
+
+        if (-not $selection.Items.Count)
+        {
+            Write-Warning -Message $script:localizedData.Install_AgentContent_Empty
+            return
         }
 
         $installation = @{
@@ -316,13 +265,6 @@ function Install-AgentContent
         }
 
         Invoke-AgentInstallation @installation @changes
-
-        if (-not $Force -and -not $PSBoundParameters.ContainsKey('SaveSelection'))
-        {
-            $prompt = $script:localizedData.Install_AgentContent_Save -f $ManifestPath
-            $answer = Read-AgentChoice -Prompt $prompt -Choices '&No', '&Yes' -Single -ErrorAction 'Stop'
-            $SaveSelection = $answer -eq 'Yes'
-        }
 
         if ($SaveSelection)
         {

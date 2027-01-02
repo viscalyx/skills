@@ -61,6 +61,7 @@ Describe 'Get-AgentInstallationPlan' {
         BeforeAll {
             $mockSelection = [PSCustomObject] @{
                 Items = @('absent')
+                ExplicitItems = @()
                 Groups = @('general')
                 Exclusions = @('other')
             }
@@ -102,7 +103,7 @@ Describe 'Get-AgentInstallationPlan' {
             $mockPlan | Should-BeNull
             $mockSelection.Items.Count | Should-Be 0
             Should-BeCollection -Actual $mockSelection.Exclusions -Expected @('other', 'absent')
-            Should-Invoke -CommandName Read-AgentChoice -Exactly -Times 1 -Scope It -ParameterFilter { $Single }
+            Should-Invoke -CommandName Read-AgentChoice -Exactly -Times 1 -Scope It
         }
     }
 

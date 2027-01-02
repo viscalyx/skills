@@ -5,7 +5,7 @@ Describe 'Import-AgentSelection' {
     Context 'When the schema version is unsupported' {
         BeforeAll {
             Mock -CommandName Get-Content -MockWith {
-                '{"SchemaVersion":2,"Items":[],"Groups":[],"Agents":["Codex"],"Exclusions":[]}'
+                '{"SchemaVersion":1,"Items":[],"Groups":[],"Agents":["Codex"],"Exclusions":[]}'
             }
         }
 
@@ -23,7 +23,7 @@ Describe 'Import-AgentSelection' {
     Context 'When the manifest contains valid preferences' {
         BeforeAll {
             Mock -CommandName Get-Content -MockWith {
-                '{"SchemaVersion":1,"Items":["plan"],"Groups":[],"Agents":["Codex"],"Exclusions":[]}'
+                '{"SchemaVersion":2,"ExplicitItems":["plan"],"Items":["plan"],"Groups":[],"Agents":["Codex"],"Exclusions":[]}'
             }
         }
 
@@ -42,7 +42,7 @@ Describe 'Import-AgentSelection' {
     Context 'When a saved agent is unknown' {
         BeforeAll {
             Mock -CommandName Get-Content -MockWith {
-                '{"SchemaVersion":1,"Items":[],"Groups":[],"Agents":["unknown"],"Exclusions":[]}'
+                '{"SchemaVersion":2,"ExplicitItems":["plan"],"Items":[],"Groups":[],"Agents":["unknown"],"Exclusions":[]}'
             }
         }
 

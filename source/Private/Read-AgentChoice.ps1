@@ -1,24 +1,15 @@
 <#
     .SYNOPSIS
-        Review a list of selections.
+        Choose how to handle a missing item.
 
     .DESCRIPTION
-        Offer a comma-separated choice with defaults and check each name.
+        Use the host choice prompt to select one action for an update.
 
     .PARAMETER Prompt
         The question to display to the user.
 
     .PARAMETER Choices
         Names that the user can select.
-
-    .PARAMETER Default
-        Values to keep if the user presses Enter.
-
-    .PARAMETER Required
-        Require at least one choice.
-
-    .PARAMETER Single
-        Show a menu for one choice. The first entry is the default.
 
     .INPUTS
         None.
@@ -29,10 +20,7 @@
         Each selected name.
 
     .EXAMPLE
-        Read-AgentChoice -Prompt 'Choose agents' -Choices 'Codex','ClaudeCode' -Default 'Codex' -Required
-
-    .EXAMPLE
-        Read-AgentChoice -Prompt 'Save selection?' -Choices '&No','&Yes' -Single
+        Read-AgentChoice -Prompt 'Missing item' -Choices '&Skip', '&Install', '&Remove'
 #>
 function Read-AgentChoice
 {
@@ -46,69 +34,18 @@ function Read-AgentChoice
 
         [Parameter(Mandatory = $true)]
         [System.String[]]
-        $Choices,
-
-        [Parameter()]
-        [System.String[]]
-        $Default,
-
-        [Parameter()]
-        [System.Management.Automation.SwitchParameter]
-        $Required,
-
-        [Parameter()]
-        [System.Management.Automation.SwitchParameter]
-        $Single
+        $Choices
     )
 
-    if ($Single)
+    try
     {
-        try
-        {
-            $options = [System.Management.Automation.Host.ChoiceDescription[]] $Choices
-            $answer = $Host.UI.PromptForChoice('Viscalyx.Skills', $Prompt, $options, 0)
-            return $Choices[$answer].Replace('&', '')
-        }
-        catch
-        {
-            $PSCmdlet.ThrowTerminatingError($_)
-        }
+        $options = [System.Management.Automation.Host.ChoiceDescription[]] $Choices
+        $userInterface = (Get-Host -ErrorAction 'Stop').UI
+        $answer = $userInterface.PromptForChoice('Viscalyx.Skills', $Prompt, $options, 0)
+        return $Choices[$answer].Replace('&', '')
     }
-
-    $question = $script:localizedData.Read_AgentChoice_Prompt -f $Prompt, ($Default -join ', ')
-
-    do
+    catch
     {
-        try
-        {
-            $answer = Read-Host -Prompt $question -ErrorAction 'Stop'
-        }
-        catch
-        {
-            $PSCmdlet.ThrowTerminatingError($_)
-        }
-
-        if ($answer -eq '-' -and -not $Required)
-        {
-            return
-        }
-
-        $names = $Default
-
-        if (-not [System.String]::IsNullOrWhiteSpace($answer))
-        {
-            $names = $answer.Trim() -split '\s*,\s*'
-        }
-
-        $names = @($names | Where-Object -FilterScript { $_ })
-        $invalid = @($names | Where-Object -FilterScript { $_ -notin $Choices })
-
-        if (-not $invalid.Count -and ($names.Count -or -not $Required))
-        {
-            return $names | Sort-Object -Unique
-        }
-
-        Write-Warning -Message ($script:localizedData.Read_AgentChoice_Invalid -f ($Choices -join ', '))
+        $PSCmdlet.ThrowTerminatingError($_)
     }
-    while ($true)
 }
