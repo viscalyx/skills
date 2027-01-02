@@ -21,6 +21,9 @@
     .PARAMETER Destination
         Root directory of the target project.
 
+    .PARAMETER NewItem
+        New members of selected groups that have no previous installation.
+
     .PARAMETER Update
         Check for missing saved items.
 
@@ -67,6 +70,10 @@ function Get-AgentInstallationPlan
         [Parameter()]
         [System.Management.Automation.SwitchParameter]
         $Update,
+
+        [Parameter()]
+        [System.String[]]
+        $NewItem,
 
         [Parameter()]
         [System.Management.Automation.SwitchParameter]
@@ -131,7 +138,7 @@ function Get-AgentInstallationPlan
                 $missing = -not (Test-Path -LiteralPath $entry.Path -PathType Leaf -ErrorAction 'Stop')
                 $skip = $false
 
-                if ($Update -and $missing -and $item.Name -in $names)
+                if ($Update -and $missing -and $item.Name -in $names -and $item.Name -notin $NewItem)
                 {
                     if (-not $decisions.ContainsKey($entry.Path))
                     {
@@ -145,7 +152,7 @@ function Get-AgentInstallationPlan
                         {
                             $question = $script:localizedData.Get_AgentInstallationPlan_Question -f $item.Name, $entry.Path
                             $options = @('&Skip', '&Install', '&Remove')
-                            $decisions[$entry.Path] = Read-AgentChoice -Prompt $question -Choices $options -Single -ErrorAction 'Stop'
+                            $decisions[$entry.Path] = Read-AgentChoice -Prompt $question -Choices $options -ErrorAction 'Stop'
                         }
                     }
 
@@ -154,6 +161,7 @@ function Get-AgentInstallationPlan
                     if ($decisions[$entry.Path] -eq 'Remove' -and $item.Name -in $Selection.Items)
                     {
                         $Selection.Items = @($Selection.Items -ne $item.Name)
+                        $Selection.ExplicitItems = @($Selection.ExplicitItems -ne $item.Name)
 
                         if ($item.Groups | Where-Object -FilterScript { $_ -in $Selection.Groups })
                         {

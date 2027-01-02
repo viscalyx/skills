@@ -39,6 +39,25 @@ task Build_Skills_Catalog {
 
     $items = [ordered] @{}
     $root = (Get-Item -LiteralPath $BuildRoot).FullName
+    # Check the source tree as well as the entries that the catalog lists.
+    foreach ($folder in Get-ChildItem -LiteralPath "$root/skills" -Directory)
+    {
+        if ((Test-Path -LiteralPath "$($folder.FullName)/SKILL.md" -PathType Leaf) -and
+            $folder.Name -cnotin $metadata.Skills.Keys)
+        {
+            throw "Missing catalog entry for skill '$($folder.Name)'."
+        }
+    }
+
+    foreach ($file in Get-ChildItem -LiteralPath "$root/instructions" -Filter '*.instructions.md' -File)
+    {
+        $instructionName = $file.Name -replace '\.instructions\.md$', ''
+        if ($instructionName -cnotin $metadata.Instructions.Keys)
+        {
+            throw "Missing catalog entry for instruction '$instructionName'."
+        }
+    }
+
     foreach ($type in @('Skill', 'Instruction', 'Helper'))
     {
         foreach ($entry in $metadata["${type}s"].GetEnumerator())
@@ -125,13 +144,28 @@ task Build_Skills_Catalog {
                 }
             }
 
+            $recommendations = foreach ($recommendation in $settings['Recommendations'])
+            {
+                if ($recommendation.Name -isnot [System.String] -or
+                    $recommendation.Reason -isnot [System.String] -or
+                    [System.String]::IsNullOrWhiteSpace($recommendation.Reason))
+                {
+                    throw "Specify a recommendation name and reason for '$name'."
+                }
+
+                [ordered] @{
+                    Name = $recommendation.Name
+                    Reason = $recommendation.Reason.Trim()
+                }
+            }
+
             $items[$name] = [ordered] @{
                 Name = $name
                 Type = $type
                 Description = $description.Trim()
                 Groups = [System.String[]] $settings.Groups
                 Dependencies = $dependencies
-                Recommendations = [System.String[]] (@() + $settings['Recommendations'] -ne $null)
+                Recommendations = @($recommendations)
                 Files = @($fileDetails)
             }
         }
@@ -140,13 +174,45 @@ task Build_Skills_Catalog {
     # Check references before creating release assets.
     foreach ($item in $items.Values)
     {
-        foreach ($reference in $item.Dependencies + $item.Recommendations)
+        $seen = @{}
+        $targets = foreach ($recommendation in $item.Recommendations)
         {
+            $recommendation.Name
+        }
+
+        foreach ($reference in @($item.Dependencies) + @($targets))
+        {
+            if ($seen.ContainsKey($reference))
+            {
+                throw "Duplicate or conflicting relationship to '$reference' in '$($item.Name)'."
+            }
+
+            $seen[$reference] = $true
             if ($reference -cnotin $items.Keys -or $reference -eq $item.Name)
             {
                 throw "Invalid reference '$reference' in '$($item.Name)'."
             }
         }
+    }
+
+    # Only dependencies constrain installation order. Recommendations can point back.
+    $pending = @($items.Keys)
+    while ($pending.Count)
+    {
+        $blocked = @(foreach ($name in $pending)
+        {
+            if ($items[$name].Dependencies | Where-Object -FilterScript { $_ -in $pending })
+            {
+                $name
+            }
+        })
+
+        if ($blocked.Count -eq $pending.Count)
+        {
+            throw "Circular dependencies block $($blocked -join ', ')."
+        }
+
+        $pending = $blocked
     }
 
     $catalog = [ordered] @{
@@ -193,7 +259,7 @@ task Build_Skills_Catalog {
         '# Catalog'
         ''
         'Choose a group or individual items. The installer includes required items'
-        'automatically. You can also select the recommended items.'
+        'automatically. Recommendations explain when related items are useful.'
         ''
         'This catalog lists the items in _Viscalyx.Skills_ version `{0}`.' -f $catalog.Version
         ''
@@ -229,12 +295,17 @@ task Build_Skills_Catalog {
                 }
 
                 $summary = ($summary -replace '\s+', ' ').Replace('|', '\|')
+                $suggestions = foreach ($recommendation in $item.Recommendations)
+                {
+                    '{0} - {1}' -f $recommendation.Name, ($recommendation.Reason -replace '\s+', ' ').Replace('|', '\|')
+                }
+
                 $row = @(
                     '`{0}`' -f $item.Name
                     $summary
                     $item.Groups -join ', '
                     $item.Dependencies -join ', '
-                    $item.Recommendations -join ', '
+                    $suggestions -join '<br>'
                 )
                 '| {0} |' -f ($row -join ' | ')
             }

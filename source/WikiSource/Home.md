@@ -122,16 +122,51 @@ Install-AgentContent -Version '#.#.#' -Group dsccommunity -Agent Codex -SaveSele
 
 <!-- markdownlint-enable MD013 -->
 
-1. Review the groups. Press Enter to accept a selection or supply names
-   separated by commas. Use `-` to clear an optional list.
-1. Review the selected items. Add or exclude items and choose your agents.
-   The installer includes required items and offers optional recommendations.
-1. Choose whether to add guidance to a project or profile `AGENTS.md`, print
-   it for manual use or skip it. If the installer cannot identify an existing
-   section, it shows the proposed text and leaves your file unchanged.
-1. Review the destination paths and any differences. Approve or skip each
-   replacement. If you skip a required change, the installer skips the item
-   that depends on it.
+Use Up and Down to move. The description below the list follows the
+highlight. Use Page Up and Page Down to read long descriptions. The footer
+shows how many items you selected, including required items.
+
+1. Press Right to open a group. Press Right again on an item with related
+   content to explore its dependencies and recommendations. Press Left to
+   return. Press Space to change a selection.
+1. Press Enter to continue. Select at least one agent. Choose where to add
+   guidance, print it for manual use or skip it. Decide whether to save
+   your preferences. The installer skips questions you already answered
+   with parameters. Backspace returns to the previous step.
+1. Press Enter at `Enter Install` to start. Escape cancels the menu.
+   Review the destination paths and differences. If you skip a required
+   replacement, the installer skips the item that depends on it.
+
+Press `/` to filter by name or description. Type a search term and press
+Enter to use the filtered list. Escape clears a filter. The installer
+keeps choices that the filter hides.
+
+### Read the selection markers
+
+- `[ ]` means unselected. Space on a new group selects the whole group.
+- `[x]` means selected. `[-]` means part of a group is selected. The count
+  includes items shared with other groups.
+- `[*]` marks a required item. To unlock it, clear the items that require
+  it. A recommendation explains why a related item can help. Press Space
+  on the related item to install it.
+
+Space on a group you selected clears its choices. Space again restores
+your previous choices for this session. Later individual choices take
+priority. Press `A` to select the entire highlighted or open group.
+Clearing a group keeps items selected by other groups. Clearing an
+individual item affects every group that contains it.
+
+### Use the numbered menu
+
+_Windows PowerShell 5.1_ and terminals with limited space or capabilities
+show a numbered menu. Enter a number to change a choice. For example,
+`>2` opens the second row, `?2` shows details and `a2` selects all items in
+the second group. Type `a` inside a group to select all its items. Use
+`<` to go up a level. Use `/text` to filter and `/`
+to clear the filter. Press Enter to continue, type `b` to return to the
+previous step or `q` to cancel.
+
+### Supply parameters
 
 Use **-Name** for individual items or **-All** for the full catalog. If you
 omit the selection, the installer uses your saved preferences or the

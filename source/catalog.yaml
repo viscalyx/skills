@@ -19,7 +19,9 @@ Skills:
     Summary: Document a required npm package version in `package.json`.
   address-review-comments:
     Groups: [delivery]
-    Recommendations: [publish-review-replies]
+    Recommendations:
+      - Name: publish-review-replies
+        Reason: After you draft replies to review comments, check them and publish the approved replies on the pull request.
   code-review:
     Groups: [general, delivery]
     Summary: Check changes against the project standards and the original request.
@@ -55,7 +57,11 @@ Skills:
   grill-one-at-a-time:
     Groups: [productivity]
     Dependencies: [grilling]
-    Recommendations: [grill-with-docs, wait-what]
+    Recommendations:
+      - Name: grill-with-docs
+        Reason: When a design discussion needs a written record, capture decisions and domain terms as you answer each question.
+      - Name: wait-what
+        Reason: If a question is unclear, ask for a different explanation before you answer.
     Summary: Ask one question at a time during a design discussion.
   grill-with-docs:
     Groups: [design, productivity]
@@ -78,7 +84,11 @@ Skills:
   implement-spec:
     Groups: [delivery]
     Dependencies: [tdd, code-review]
-    Recommendations: [to-spec, to-tickets]
+    Recommendations:
+      - Name: to-spec
+        Reason: If you have only a discussion, turn it into a specification before implementation.
+      - Name: to-tickets
+        Reason: If the specification has no tickets, split it into tasks and record their dependencies.
     Summary: Implement changes from a specification and its tickets.
   implement-stack:
     Groups: [delivery]
@@ -135,7 +145,7 @@ Skills:
     Summary: Check primary sources and save the findings in a Markdown file.
   resolve-dependency-drift:
     Groups: [delivery]
-    Dependencies: [operator-upgrade-notes]
+    Dependencies: [operator-upgrade-notes, research]
     Summary: Investigate and correct version changes in tools and container images.
   retro:
     Groups: [productivity, agents]
@@ -153,14 +163,18 @@ Skills:
   tdd:
     Groups: [general, testing]
     Dependencies: [codebase-design]
-    Recommendations: [code-review]
+    Recommendations:
+      - Name: code-review
+        Reason: After the test and implementation cycle, review the changes against the requirements and project standards.
     Summary: Write a failing test before you implement each change.
   to-questionnaire:
     Groups: [productivity]
     Summary: Prepare questions for the person who can help you make a decision.
   to-spec:
     Groups: [delivery, design]
-    Recommendations: [to-tickets]
+    Recommendations:
+      - Name: to-tickets
+        Reason: When the specification is ready, split it into tickets and identify which tasks block others.
     Summary: Turn a discussion into a specification in the issue tracker.
   to-tickets:
     Groups: [delivery]

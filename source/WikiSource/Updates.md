@@ -30,6 +30,17 @@ agents. The default file is `~/.viscalyx/skills.json`. To share the selection
 with your team, use **-ManifestPath** and commit that JSON file to your
 project. It contains preferences only.
 
+Select a group to follow changes to its membership. If you clear individual
+items, the installer saves those exclusions. To follow only specific items,
+open a group without selecting it and choose the items inside.
+
+Schema version `2` stores the groups, `ExplicitItems`, exclusions and agents.
+`Items` lists the resulting selection at save time so that updates can
+identify changes in group membership. The installer resolves dependencies
+for each release. To replace a preview manifest, run
+`Install-AgentContent -Interactive -SaveSelection` with the same
+**-ManifestPath** and select your preferences again.
+
 ```powershell
 Install-AgentContent -Group powershell -SaveSelection -ManifestPath ./skills.json
 ```
@@ -43,9 +54,10 @@ Use the same manifest path for updates. If you have no saved selection, run
 Update-AgentContent -ManifestPath ./skills.json
 ```
 
-An update uses the saved item names. It includes new requirements for those
-items. To review new members of a saved group, run `Install-AgentContent`
-again with the manifest path.
+An update includes new group members and their dependencies. It lists
+additions before installation. If an item leaves a group, its files stay
+in place. Updates continue only if you selected it individually, another
+selected group includes it or a selected item requires it.
 
 If a selected item is missing, choose whether to install it, remove it from
 the selection or skip it. Removing a group member adds it to the exclusions.

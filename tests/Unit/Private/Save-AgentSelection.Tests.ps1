@@ -11,7 +11,7 @@ Describe 'Save-AgentSelection' {
 
         It 'Should show the difference and preserve the original file with Force and WhatIf' {
             InModuleScope -Parameters @{ MockPath = $mockPath } -ScriptBlock {
-                $mockSelection = [PSCustomObject] @{ SchemaVersion = 1 }
+                $mockSelection = [PSCustomObject] @{ SchemaVersion = 2 }
 
                 Set-StrictMode -Version 1.0
                 Save-AgentSelection -ManifestPath $mockPath -Selection $mockSelection -Force -WhatIf
@@ -31,8 +31,9 @@ Describe 'Save-AgentSelection' {
         It 'Should create the parent directory and avoid replacing an unchanged file' {
             InModuleScope -Parameters @{ MockPath = $mockPath } -ScriptBlock {
                 $mockSelection = [PSCustomObject] @{
-                    SchemaVersion = 1
+                    SchemaVersion = 2
                     Groups = @('general')
+                    ExplicitItems = @()
                     Items = @('plan')
                     Agents = @('Codex')
                     Exclusions = @('review')
@@ -46,7 +47,7 @@ Describe 'Save-AgentSelection' {
             }
 
             $mockSaved = Get-Content -LiteralPath $mockPath -Raw | ConvertFrom-Json
-            $mockSaved.SchemaVersion | Should-Be 1
+            $mockSaved.SchemaVersion | Should-Be 2
             Should-BeCollection -Actual $mockSaved.Items -Expected @('plan')
             Should-BeCollection -Actual $mockSaved.Groups -Expected @('general')
             Should-BeCollection -Actual $mockSaved.Agents -Expected @('Codex')

@@ -51,7 +51,19 @@ Describe 'Update-AgentContent' {
     }
 
     BeforeAll {
-        Mock -CommandName Get-AgentRelease -MockWith { [PSCustomObject] @{ Tag = 'v1.0.0' } }
+        Mock -CommandName Get-AgentRelease -MockWith {
+            [PSCustomObject] @{
+                Catalog = [PSCustomObject] @{
+                    Items = @(
+                        [PSCustomObject] @{
+                            Name = 'plan'
+                            Groups = @('general')
+                            Dependencies = @()
+                        }
+                    )
+                }
+            }
+        }
         Mock -CommandName Invoke-AgentInstallation
         Mock -CommandName Save-AgentSelection
     }
@@ -70,11 +82,11 @@ Describe 'Update-AgentContent' {
     Context 'When the selection includes a group' {
         BeforeAll {
             $mockPath = Join-Path -Path $TestDrive -ChildPath 'selection.json'
-            $mockSelection = '{"SchemaVersion":1,"Items":["plan"],"Groups":["general"],"Agents":["Codex"],"Exclusions":[]}'
+            $mockSelection = '{"SchemaVersion":2,"ExplicitItems":[],"Items":["plan"],"Groups":["general"],"Agents":["Codex"],"Exclusions":[]}'
             Set-Content -LiteralPath $mockPath -Value $mockSelection
         }
 
-        It 'Should request only saved items and leave the manifest unchanged' {
+        It 'Should avoid saving an unchanged group' {
             Update-AgentContent -ManifestPath $mockPath -Version '1.0.0' -Force
 
             Should-Invoke -CommandName Get-AgentRelease -Exactly -Times 1 -Scope It -ParameterFilter { $Version -eq '1.0.0' }
@@ -89,7 +101,7 @@ Describe 'Update-AgentContent' {
     Context 'When a user removes a missing group member' {
         BeforeAll {
             $mockPath = Join-Path -Path $TestDrive -ChildPath 'changed.json'
-            $mockSelection = '{"SchemaVersion":1,"Items":["plan"],"Groups":["general"],"Agents":["Codex"],"Exclusions":[]}'
+            $mockSelection = '{"SchemaVersion":2,"ExplicitItems":[],"Items":["plan"],"Groups":["general"],"Agents":["Codex"],"Exclusions":[]}'
             Set-Content -LiteralPath $mockPath -Value $mockSelection
 
             Mock -CommandName Invoke-AgentInstallation -MockWith {
@@ -111,16 +123,37 @@ Describe 'Update-AgentContent' {
     Context 'When the file contains an empty selection' {
         BeforeAll {
             $mockPath = Join-Path -Path $TestDrive -ChildPath 'empty.json'
-            $mockSelection = '{"SchemaVersion":1,"Items":[],"Groups":["general"],"Agents":["Codex"],"Exclusions":[]}'
+            $mockSelection = '{"SchemaVersion":2,"ExplicitItems":[],"Items":[],"Groups":[],"Agents":["Codex"],"Exclusions":[]}'
             Set-Content -LiteralPath $mockPath -Value $mockSelection
         }
 
-        It 'Should skip installation and preserve the group without expanding it' {
+        It 'Should skip installation without fetching a release' {
             Update-AgentContent -ManifestPath $mockPath -Force -WarningAction SilentlyContinue
 
             Should-NotInvoke -CommandName Get-AgentRelease
             Should-NotInvoke -CommandName Invoke-AgentInstallation
             Should-NotInvoke -CommandName Save-AgentSelection
+        }
+    }
+
+    Context 'When group membership changes' {
+        BeforeAll {
+            $mockPath = Join-Path -Path $TestDrive -ChildPath 'new.json'
+            $mockSelection = '{"SchemaVersion":2,"ExplicitItems":[],"Items":["old"],"Groups":["general"],"Agents":["Codex"],"Exclusions":[]}'
+            Set-Content -LiteralPath $mockPath -Value $mockSelection
+        }
+
+        It 'Should announce departures and install only new members under Force' {
+            $mockWarning = Update-AgentContent -ManifestPath $mockPath -Force 3>&1
+
+            $mockWarning.Message | Should-MatchString 'old'
+            Should-Invoke -CommandName Invoke-AgentInstallation -Exactly -Times 1 -Scope It -ParameterFilter {
+                $NewItem.Count -eq 1 -and $NewItem[0] -eq 'plan' -and 'old' -notin $Selection.Items
+            }
+
+            Should-Invoke -CommandName Save-AgentSelection -Exactly -Times 1 -Scope It -ParameterFilter {
+                $Selection.Items.Count -eq 1 -and $Selection.Items[0] -eq 'plan'
+            }
         }
     }
 }

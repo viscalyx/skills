@@ -43,9 +43,9 @@ function Import-AgentSelection
     $valid = $selection -is [System.Management.Automation.PSCustomObject] -and
         $selection.PSObject.Properties['SchemaVersion'] -and
         ($selection.SchemaVersion -is [System.Int32] -or $selection.SchemaVersion -is [System.Int64]) -and
-        $selection.SchemaVersion -eq 1
+        $selection.SchemaVersion -eq 2
 
-    foreach ($field in @('Items', 'Groups', 'Exclusions', 'Agents'))
+    foreach ($field in @('Items', 'ExplicitItems', 'Groups', 'Exclusions', 'Agents'))
     {
         if (-not $valid -or -not $selection.PSObject.Properties[$field] -or $selection.$field -isnot [System.Array])
         {

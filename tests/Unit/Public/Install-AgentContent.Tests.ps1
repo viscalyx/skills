@@ -9,11 +9,11 @@ Describe 'Install-AgentContent' {
     It 'Should have the correct parameters in parameter set <MockParameterSetName>' -ForEach @(
         @{
             MockParameterSetName = 'Selected'
-            MockExpectedParameters = '[-Name <string[]>] [-Group <string[]>] [-Exclude <string[]>] [-Agent <string[]>] [-Scope <string>] [-Destination <string>] [-ManifestPath <string>] [-SaveSelection] [-Interactive] [-IncludeRecommendations] [-Guidance <string>] [-Version <string>] [-Preview] [-Force] [-WhatIf] [-Confirm] [<CommonParameters>]'
+            MockExpectedParameters = '[-Name <string[]>] [-Group <string[]>] [-Exclude <string[]>] [-Agent <string[]>] [-Scope <string>] [-Destination <string>] [-ManifestPath <string>] [-SaveSelection] [-Interactive] [-Guidance <string>] [-Version <string>] [-Preview] [-Force] [-WhatIf] [-Confirm] [<CommonParameters>]'
         }
         @{
             MockParameterSetName = 'All'
-            MockExpectedParameters = '-All [-Exclude <string[]>] [-Agent <string[]>] [-Scope <string>] [-Destination <string>] [-ManifestPath <string>] [-SaveSelection] [-Interactive] [-IncludeRecommendations] [-Guidance <string>] [-Version <string>] [-Preview] [-Force] [-WhatIf] [-Confirm] [<CommonParameters>]'
+            MockExpectedParameters = '-All [-Exclude <string[]>] [-Agent <string[]>] [-Scope <string>] [-Destination <string>] [-ManifestPath <string>] [-SaveSelection] [-Interactive] [-Guidance <string>] [-Version <string>] [-Preview] [-Force] [-WhatIf] [-Confirm] [<CommonParameters>]'
         }
     ) {
         $mockParameterSet = (Get-Command -Name 'Install-AgentContent').ParameterSets |
@@ -68,7 +68,7 @@ Describe 'Install-AgentContent' {
                             Name = 'review'
                             Groups = @('general')
                             Dependencies = @()
-                            Recommendations = @('edit')
+                            Recommendations = @(@{ Name = 'edit'; Reason = 'Apply suggestions.' })
                         }
                         [PSCustomObject] @{
                             Name = 'plan'
@@ -92,6 +92,7 @@ Describe 'Install-AgentContent' {
         Mock -CommandName Import-AgentSelection -MockWith {
             [PSCustomObject] @{
                 Items = @('review')
+                ExplicitItems = @()
                 Groups = @('general')
                 Agents = @('ClaudeCode')
                 Exclusions = @('review')
@@ -127,14 +128,15 @@ Describe 'Install-AgentContent' {
             }
         }
 
-        It 'Should prioritize an explicit selection and save requested recommendations' {
-            Install-AgentContent -ManifestPath $mockPath -Name review -IncludeRecommendations -SaveSelection -Force
+        It 'Should prioritize an explicit selection without adding a recommendation' {
+            Install-AgentContent -ManifestPath $mockPath -Name review -SaveSelection -Force
 
             Should-NotInvoke -CommandName Import-AgentSelection
             Should-Invoke -CommandName Invoke-AgentInstallation -Exactly -Times 1 -Scope It
             Should-Invoke -CommandName Save-AgentSelection -Exactly -Times 1 -Scope It -ParameterFilter {
-                $Selection.SchemaVersion -eq 1 -and $Selection.Items.Count -eq 2 -and
-                    'review' -in $Selection.Items -and 'edit' -in $Selection.Items
+                $Selection.SchemaVersion -eq 2 -and $Selection.Items.Count -eq 1 -and
+                    'review' -in $Selection.ExplicitItems -and
+                    'review' -in $Selection.Items -and 'edit' -notin $Selection.Items
             }
         }
 
@@ -169,14 +171,14 @@ Describe 'Install-AgentContent' {
 
     Context 'When the user reviews an explicit selection' {
         BeforeAll {
-            Mock -CommandName Read-Host -MockWith { '' }
+            Mock -CommandName Read-AgentMenu -MockWith { [PSCustomObject] @{ Guidance = 'Print'; SaveSelection = $false } }
             Mock -CommandName Add-AgentGuidance
         }
 
-        It 'Should offer changes and recommendations and forward the guidance request' {
+        It 'Should offer changes and forward the guidance request' {
             Install-AgentContent -Name review -Guidance Print -SaveSelection:$false -WhatIf
 
-            Should-Invoke -CommandName Read-Host -Exactly -Times 5 -Scope It
+            Should-Invoke -CommandName Read-AgentMenu -Exactly -Times 1 -Scope It
             Should-Invoke -CommandName Invoke-AgentInstallation -Exactly -Times 1 -Scope It -ParameterFilter {
                 $Selection.Items.Count -eq 1 -and $Selection.Items[0] -eq 'review'
             }
@@ -197,19 +199,11 @@ Describe 'Install-AgentContent' {
 
     Context 'When the user accepts saving a selection and requests printed guidance' {
         BeforeAll {
-            Mock -CommandName Read-AgentChoice -MockWith {
-                if ($Default)
-                {
-                    return $Default
+            Mock -CommandName Read-AgentMenu -MockWith {
+                [PSCustomObject] @{
+                    Guidance = 'Print'
+                    SaveSelection = $true
                 }
-            }
-            Mock -CommandName Read-AgentChoice -ParameterFilter { $Single } -MockWith {
-                if ('&Yes' -in $Choices)
-                {
-                    return 'Yes'
-                }
-
-                return 'Print'
             }
 
             Mock -CommandName Add-AgentGuidance
@@ -218,13 +212,28 @@ Describe 'Install-AgentContent' {
         It 'Should use the menu answers to save the selection and print the guidance' {
             Install-AgentContent -Name plan -ManifestPath "$TestDrive/preferences.json"
 
-            Should-Invoke -CommandName Read-AgentChoice -Exactly -Times 4 -Scope It -ParameterFilter { -not $Single }
-            Should-Invoke -CommandName Read-AgentChoice -Exactly -Times 2 -Scope It -ParameterFilter { $Single }
+            Should-Invoke -CommandName Read-AgentMenu -Exactly -Times 1 -Scope It
             Should-Invoke -CommandName Invoke-AgentInstallation -Exactly -Times 1 -Scope It
             Should-Invoke -CommandName Add-AgentGuidance -Exactly -Times 1 -Scope It -ParameterFilter { $Scope -eq 'Print' }
             Should-Invoke -CommandName Save-AgentSelection -Exactly -Times 1 -Scope It -ParameterFilter {
                 $Selection.Items.Count -eq 1 -and $Selection.Items[0] -eq 'plan'
             }
+        }
+    }
+
+    Context 'When the user cancels the checklist' {
+        BeforeAll {
+            Mock -CommandName Read-AgentMenu
+            Mock -CommandName Add-AgentGuidance
+        }
+
+        It 'Should leave files, guidance and preferences unchanged' {
+            Install-AgentContent -Name review -Guidance Project -SaveSelection
+
+            Should-Invoke -CommandName Read-AgentMenu -Exactly -Times 1 -Scope It
+            Should-NotInvoke -CommandName Invoke-AgentInstallation
+            Should-NotInvoke -CommandName Add-AgentGuidance
+            Should-NotInvoke -CommandName Save-AgentSelection
         }
     }
 }

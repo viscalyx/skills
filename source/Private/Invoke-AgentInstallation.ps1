@@ -21,6 +21,9 @@
     .PARAMETER Agent
         Override the saved target agents for this operation.
 
+    .PARAMETER NewItem
+        New members of selected groups that have no previous installation.
+
     .PARAMETER Update
         Check for missing items and request confirmation for new dependencies.
 
@@ -67,6 +70,10 @@ function Invoke-AgentInstallation
         $Update,
 
         [Parameter()]
+        [System.String[]]
+        $NewItem,
+
+        [Parameter()]
         [System.Management.Automation.SwitchParameter]
         $Force
     )
@@ -82,6 +89,7 @@ function Invoke-AgentInstallation
         Agent = $Agent
         Scope = $Scope
         Destination = $Destination
+        NewItem = $NewItem
         Update = $Update
         Force = $Force
     }

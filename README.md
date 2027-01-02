@@ -26,8 +26,10 @@ Find-AgentSkill -Name 'pester*'
 Install-AgentContent -Name pester-unit-tests -Agent Codex -SaveSelection
 ```
 
-The installer shows your selection and the destination paths. If you save
-your selection, use `Update-AgentContent` to update those items later.
+Use the arrow keys to browse groups and Space to select items. Press Enter
+to continue. A numbered menu is available in smaller terminals and in
+_Windows PowerShell 5.1_. Use `Update-AgentContent` to update individual
+selections and follow new members of saved groups.
 
 The module supports Windows PowerShell 5.1 on Windows and PowerShell 7 on
 Windows, Linux and macOS. You can select Codex, GitHub Copilot or Claude Code.

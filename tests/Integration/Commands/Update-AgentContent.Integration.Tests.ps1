@@ -3,12 +3,13 @@ param ()
 
 Describe 'Update-AgentContent' {
     Context 'When a saved group has more members than the selected names' {
-        It 'Should update only existing selections and warn about a missing one under Force' {
+        It 'Should add new group members and skip a missing previous selection under Force' {
             $path = "$TestDrive/app/.agents/skills/grilling/SKILL.md"
             $manifest = "$TestDrive/saved.json"
             $null = New-Item -ItemType File -Path $path -Value 'old' -Force
             $selection = @{
-                SchemaVersion = 1
+                SchemaVersion = 2
+                ExplicitItems = @()
                 Groups = @('general')
                 Items = @('grilling', 'code-review')
                 Exclusions = @()
@@ -16,7 +17,7 @@ Describe 'Update-AgentContent' {
             }
 
             $selection | ConvertTo-Json | Set-Content -LiteralPath $manifest
-            $original = (Get-FileHash -LiteralPath $manifest).Hash
+            $members = @((Find-AgentSkill -Group general -Version $releaseVersion).Name)
             $parameters = @{
                 Version = $releaseVersion
                 ManifestPath = $manifest
@@ -27,9 +28,11 @@ Describe 'Update-AgentContent' {
 
             Update-AgentContent @parameters -WarningVariable missingWarnings
             $missingWarnings.Count | Should-Be 1
-            (Get-FileHash -LiteralPath $manifest).Hash | Should-Be $original
+            $saved = Get-Content -LiteralPath $manifest -Raw | ConvertFrom-Json
+            Should-BeCollection -Actual $saved.Items -Expected $members -IgnoreOrder
             (Get-FileHash -LiteralPath $path).Hash | Should-Be (Get-FileHash -LiteralPath 'skills/grilling/SKILL.md').Hash
-            (Get-ChildItem -LiteralPath "$TestDrive/app/.agents/skills").Name | Should-Be 'grilling'
+            Test-Path -LiteralPath "$TestDrive/app/.agents/skills/tdd/SKILL.md" | Should-BeTrue
+            Test-Path -LiteralPath "$TestDrive/app/.agents/skills/code-review" | Should-BeFalse
         }
     }
 }

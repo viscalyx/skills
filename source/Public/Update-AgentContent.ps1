@@ -3,9 +3,9 @@
         Update a saved selection.
 
     .DESCRIPTION
-        Apply the selected release to the exact item names in a selection file.
-        New group members are excluded. Review missing items and new dependencies
-        before the command writes changes.
+        Update explicit items and current group members, applying exclusions
+        and required dependencies. Leave files from former members in place.
+        Review missing items and new dependencies before writing changes.
 
     .PARAMETER ManifestPath
         Path to the selection file. The default is .viscalyx/skills.json in your home directory.
@@ -133,15 +133,30 @@ function Update-AgentContent
     {
         $selection = Import-AgentSelection -ManifestPath $ManifestPath -ErrorAction 'Stop'
 
-        if (-not $selection.Items.Count)
+        if (-not ($selection.Items.Count -or $selection.Groups.Count -or $selection.ExplicitItems.Count))
         {
             Write-Warning -Message $script:localizedData.Update_AgentContent_Empty
             return
         }
 
-        $originalCount = $selection.Items.Count
+        $previous = $selection.Items
         $release = Get-AgentRelease -Version $Version -Preview:$Preview -ErrorAction 'Stop'
+        $resolve = @{
+            Catalog = $release.Catalog
+            Selection = $selection
+            PreviousItem = $previous
+        }
+
+        $null = Resolve-AgentSelection @resolve -ErrorAction 'Stop'
+        $added = @($selection.Items | Where-Object -FilterScript { $_ -notin $previous })
+        foreach ($name in $added)
+        {
+            $message = $script:localizedData.Update_AgentContent_Added -f $name
+            Write-Information -MessageData $message -InformationAction Continue
+        }
+
         $installation = @{
+            NewItem = $added
             Release = $release
             Selection = $selection
             Scope = $Scope
@@ -152,7 +167,7 @@ function Update-AgentContent
 
         Invoke-AgentInstallation @installation @changes
 
-        if ($selection.Items.Count -ne $originalCount)
+        if (($selection.Items -join ',') -ne ($previous -join ','))
         {
             Save-AgentSelection -Selection $selection -ManifestPath $ManifestPath @changes
         }
