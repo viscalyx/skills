@@ -1,0 +1,327 @@
+name: Build, test and publish
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v[0-9]+.[0-9]+.[0-9]+' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Let each release finish tagging before GitVersion calculates the next version.
+# Pull requests and manual checks run independently.
+concurrency:
+  group: ${{ github.event_name == 'push' && 'skills-release' || github.run_id }}
+  queue: max
+
+env:
+  DOTNET_ROLL_FORWARD: Major
+
+jobs:
+  build:
+    name: Package Module
+    if: github.event.deleted != true
+    runs-on: windows-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - &checkout
+        name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+
+      - name: Install GitVersion
+        shell: pwsh
+        run: dotnet tool install --global GitVersion.Tool --version 5.*
+
+      - name: Calculate ModuleVersion (GitVersion)
+        id: version
+        shell: pwsh
+        run: |
+          $gitVersionObject = dotnet-gitversion | ConvertFrom-Json
+          $version = $gitVersionObject.NuGetVersionV2
+          if ($LASTEXITCODE -ne 0 -or -not $version)
+          {
+              throw 'GitVersion did not return a package version.'
+          }
+
+          if ($env:GITHUB_REF -eq 'refs/heads/main' -and $version -notmatch '^\d+\.\d+\.\d+-preview\d+$')
+          {
+              throw "Expected a preview version for main. GitVersion returned $version."
+          }
+
+          if ($env:GITHUB_REF -like 'refs/tags/*' -and
+              ($version -notmatch '^\d+\.\d+\.\d+$' -or $env:GITHUB_REF -cne "refs/tags/v$version"))
+          {
+              throw "Expected a full version tag matching v$version."
+          }
+
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "GitVersion $($gitVersionObject.FullSemVer) produced package version $version." >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Build & Package Module
+        shell: pwsh
+        run: ./build.ps1 -ResolveDependency -Tasks pack
+        env:
+          ModuleVersion: ${{ steps.version.outputs.version }}
+
+      - name: Publish Build Artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: output
+          path: output/
+          include-hidden-files: true
+          if-no-files-found: error
+          overwrite: true
+
+  hqrm:
+    name: HQRM
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - *checkout
+      - &download
+        name: Download Build Artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: output
+          path: output/
+
+      - name: Run QA Test
+        shell: powershell
+        run: |
+          # Workaround for https://github.com/dsccommunity/DscResource.Test/issues/100
+          ./build.ps1 -Tasks noop
+
+          $null = New-Item -Path './output/testResults' -ItemType Directory -Force
+          $pesterConfig = New-PesterConfiguration
+          $pesterConfig.Run.Path = './tests/QA'
+          $pesterConfig.Run.Throw = $true
+          $pesterConfig.Output.Verbosity = 'Detailed'
+          $pesterConfig.TestResult.Enabled = $true
+          $pesterConfig.TestResult.OutputFormat = 'NUnitXml'
+          $pesterConfig.TestResult.OutputPath = './output/testResults/NUnitXml_QA_Tests.xml'
+          Invoke-Pester -Configuration $pesterConfig
+
+      - name: Run HQRM Test
+        if: ${{ !cancelled() }}
+        shell: powershell
+        run: ./build.ps1 -Tasks hqrmtest
+
+      - &test-summary
+        name: Summarize NUnit Results
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          $summary = @(
+              '| Report | Total | Failures | Errors | Skipped |'
+              '| --- | ---: | ---: | ---: | ---: |'
+              foreach ($file in Get-ChildItem -Path './output/testResults/NUnit*.xml')
+              {
+                  $result = ([xml] (Get-Content -LiteralPath $file.FullName -Raw)).DocumentElement
+                  "| $($file.BaseName) | $($result.total) | $($result.failures) | $($result.errors) | $($result.skipped) |"
+              }
+          )
+          $summary >> $env:GITHUB_STEP_SUMMARY
+
+      - &test-results
+        name: Publish Test Results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: NUnit-${{ github.job }}-${{ runner.os }}-${{ strategy.job-index || 0 }}
+          path: output/testResults/NUnit*.xml
+          if-no-files-found: error
+          overwrite: true
+
+  unit:
+    name: Unit (${{ matrix.os }}, ${{ matrix.shell }})
+    needs: build
+    runs-on: ${{ matrix.os }}
+    defaults: &test-shell
+      run:
+        shell: ${{ matrix.shell }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+        shell: [pwsh]
+        include:
+          - os: windows-latest
+            shell: powershell
+    steps:
+      - *checkout
+      - *download
+      - name: Run Tests
+        run: ./build.ps1 -Tasks test
+      - *test-summary
+      - *test-results
+      - name: Publish Test Artifact
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: CodeCoverage-${{ matrix.os }}-${{ matrix.shell }}
+          path: output/testResults/CodeCov*.xml
+          if-no-files-found: error
+          overwrite: true
+
+  coverage:
+    name: Publish Code Coverage
+    needs: [build, unit]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - *checkout
+      - *download
+      - name: Download Unit Test Artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: CodeCoverage-*
+          path: output/testResults/
+
+      - name: Merge Code Coverage files
+        shell: pwsh
+        run: |
+          ./build.ps1 -Tasks merge
+          $report = [xml] (Get-Content -LiteralPath './output/testResults/JaCoCo_coverage.xml' -Raw)
+          $lines = $report.SelectSingleNode('/report/counter[@type="LINE"]')
+          if ($lines)
+          {
+              $total = [int] $lines.covered + [int] $lines.missed
+              "Unit tests covered $($lines.covered) of $total lines." >> $env:GITHUB_STEP_SUMMARY
+          }
+
+      - name: Publish Code Coverage to GitHub Actions
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: JaCoCo
+          path: output/testResults/JaCoCo_coverage.xml
+          if-no-files-found: error
+          overwrite: true
+
+      - name: Publish Code Coverage to Codecov.io
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
+        with:
+          files: output/testResults/JaCoCo_coverage.xml
+          disable_search: true
+          flags: unit
+          token: ${{ secrets.CODECOV_TOKEN }}
+
+  integration:
+    name: Integration (${{ matrix.os }}, ${{ matrix.shell }})
+    needs: build
+    runs-on: ${{ matrix.os }}
+    defaults: *test-shell
+    strategy: &integration-matrix
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-2022]
+        shell: [pwsh, powershell]
+        include:
+          - os: ubuntu-latest
+            shell: pwsh
+          - os: macos-latest
+            shell: pwsh
+    steps:
+      - *checkout
+      - *download
+      - name: Run Integration Test
+        run: ./build.ps1 -Tasks test -CodeCoverageThreshold 0 -PesterPath 'tests/Integration' -PesterExcludeTag 'BootstrapScript'
+      - *test-summary
+      - *test-results
+
+  bootstrap:
+    name: Integration Bootstrap Script (${{ matrix.os }}, ${{ matrix.shell }})
+    needs: integration
+    runs-on: ${{ matrix.os }}
+    defaults: *test-shell
+    strategy: *integration-matrix
+    steps:
+      - *checkout
+      - *download
+      - name: Run Integration Test
+        run: ./build.ps1 -Tasks test -CodeCoverageThreshold 0 -PesterPath 'tests/Integration' -PesterTag 'BootstrapScript'
+      - *test-summary
+      - *test-results
+
+  deploy:
+    name: Deploy Module
+    needs: [build, hqrm, unit, coverage, integration, bootstrap]
+    if: >-
+      github.repository == 'viscalyx/skills' &&
+      github.event_name == 'push' &&
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-latest
+    environment: release
+    env:
+      ReleaseBranch: main
+      MainGitBranch: main
+    steps:
+      - *checkout
+      - *download
+      - name: Check release assets and credentials
+        shell: pwsh
+        env:
+          GitHubToken: ${{ secrets.RELEASE_TOKEN }}
+          GalleryApiToken: ${{ secrets.GALLERY_API_TOKEN }}
+          ExpectedVersion: ${{ needs.build.outputs.version }}
+        run: |
+          if (-not $env:GitHubToken -or -not $env:GalleryApiToken)
+          {
+              throw 'Configure RELEASE_TOKEN and GALLERY_API_TOKEN before deploying a release.'
+          }
+
+          # Sampler skips the corresponding publish tasks if these tools are missing.
+          $null = Get-Command -Name dotnet -ErrorAction Stop
+          if (-not (Test-Path -Path './output/RequiredModules/PowerShellForGitHub/*/PowerShellForGitHub.psd1'))
+          {
+              throw 'The build artifact is missing PowerShellForGitHub.'
+          }
+
+          # Sampler clones the existing wiki after publishing to the Gallery.
+          git ls-remote --exit-code "https://github.com/$env:GITHUB_REPOSITORY.wiki.git" HEAD
+          if ($LASTEXITCODE -ne 0)
+          {
+              throw 'Initialize the GitHub wiki before publishing.'
+          }
+
+          Set-Location -Path './output'
+          $catalog = Get-Content -LiteralPath 'catalog.json' -Raw | ConvertFrom-Json
+          if ($catalog.Version -cne $env:ExpectedVersion -or
+              -not (Test-Path -LiteralPath "Viscalyx.Skills.$env:ExpectedVersion.nupkg" -PathType Leaf))
+          {
+              throw 'The downloaded release does not match the build version.'
+          }
+
+          # Read the Windows-generated checksum file one line at a time on Linux.
+          $checksums = Get-Content -LiteralPath 'SHA256SUMS'
+          foreach ($asset in @('bootstrap.ps1', "Viscalyx.Skills.$env:ExpectedVersion.nupkg", 'catalog.json', 'skills.zip'))
+          {
+              $hash = Get-FileHash -LiteralPath $asset -Algorithm SHA256 -ErrorAction Stop
+              if ($checksums -notcontains "$($hash.Hash)  $asset")
+              {
+                  throw "Missing or incorrect SHA-256 checksum for $asset."
+              }
+          }
+
+      - name: Publish Release
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          ./build.ps1 -Tasks publish
+        env:
+          GitHubToken: ${{ secrets.RELEASE_TOKEN }}
+          GalleryApiToken: ${{ secrets.GALLERY_API_TOKEN }}
+
+      - name: Send Changelog PR
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: ./build.ps1 -Tasks Create_ChangeLog_GitHub_PR
+        env:
+          GitHubToken: ${{ secrets.RELEASE_TOKEN }}
