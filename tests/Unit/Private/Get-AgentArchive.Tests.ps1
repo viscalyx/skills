@@ -3,7 +3,8 @@ param ()
 
 Describe 'Get-AgentArchive' {
     BeforeAll {
-        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        Add-Type -AssemblyName System.IO.Compression -ErrorAction 'Stop'
+        Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction 'Stop'
         $mockBaseUri = [System.Uri]::new($TestDrive).AbsoluteUri.TrimEnd('/')
         $mockSource = Join-Path -Path $TestDrive -ChildPath 'SKILL.md'
         $mockArchive = Join-Path -Path $TestDrive -ChildPath 'skills.zip'
